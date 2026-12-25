@@ -1,0 +1,1404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Peace on Earth? Global Conflict Atlas &amp; Dynamic Cost Accounting — Christmas 2026</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --navy: #0b132b;
+      --navy-mid: #162447;
+      --gold: #c9a227;
+      --gold-soft: #f5ecd1;
+      --sky: #0284c7;
+      --crimson: #b91c1c;
+      --amber: #d97706;
+      --slate-bg: #f4f6fa;
+      --card: #ffffff;
+      --border: #e2e8f0;
+    }
+    html, body {
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--slate-bg);
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+    .hero-bg {
+      background: radial-gradient(circle at 85% 20%, rgba(201, 162, 39, 0.22), transparent 40%),
+                  radial-gradient(circle at 15% 80%, rgba(2, 132, 199, 0.18), transparent 45%),
+                  linear-gradient(135deg, #0b132b 0%, #132043 60%, #1b2a4e 100%);
+    }
+    .tab-btn.active {
+      background-color: var(--navy);
+      color: #ffffff;
+      border-color: var(--navy);
+      box-shadow: 0 2px 8px rgba(11, 19, 43, 0.18);
+    }
+    .layer-btn.active, .preset-btn.active {
+      background-color: var(--sky);
+      color: #ffffff;
+      border-color: var(--sky);
+    }
+    .region-btn.active {
+      background-color: #1e293b;
+      color: #ffffff;
+      border-color: #1e293b;
+    }
+    .country-path {
+      transition: fill 0.2s ease, opacity 0.2s ease, stroke-width 0.15s ease;
+    }
+    .country-path.conflict:hover {
+      stroke: #0b132b;
+      stroke-width: 1.6px;
+      cursor: pointer;
+    }
+    .country-path.selected {
+      stroke: var(--gold);
+      stroke-width: 2.2px;
+    }
+    @keyframes pulseRing {
+      0% { transform: scale(0.9); opacity: 0.85; }
+      70% { transform: scale(2.1); opacity: 0; }
+      100% { transform: scale(2.1); opacity: 0; }
+    }
+    .pulse-circle {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: pulseRing 2.6s ease-out infinite;
+      pointer-events: none;
+    }
+    input[type="range"] {
+      accent-color: #0284c7;
+    }
+    .map-tooltip {
+      position: fixed;
+      pointer-events: none;
+      background: rgba(11, 19, 43, 0.96);
+      color: #f8fafc;
+      padding: 10px 13px;
+      border-radius: 10px;
+      font-size: 12px;
+      line-height: 1.45;
+      max-width: 260px;
+      box-shadow: 0 10px 28px rgba(2, 6, 23, 0.35);
+      border: 1px solid rgba(201, 162, 39, 0.35);
+      z-index: 60;
+      opacity: 0;
+      transition: opacity 0.12s ease;
+    }
+    .cascade-arrow {
+      position: relative;
+    }
+    @media (min-width: 1024px) {
+      .cascade-arrow::after {
+        content: "→";
+        position: absolute;
+        right: -18px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: #64748b;
+        font-size: 20px;
+        font-weight: 700;
+      }
+    }
+    .sortable:hover {
+      background-color: #f1f5f9;
+      cursor: pointer;
+    }
+    .math-box {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      background: #0f172a;
+      color: #e2e8f0;
+      border-left: 3px solid var(--gold);
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+
+  <!-- HERO HEADER -->
+  <header class="hero-bg text-white">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-7 sm:py-9">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+        <div class="max-w-3xl">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-amber-300/35 text-amber-200 text-xs font-medium tracking-wide mb-3">
+            <span>&#10022;</span>
+            <span>Christmas Day Reflection &bull; December 25, 2026</span>
+          </div>
+          <h1 class="text-2xl sm:text-4xl font-bold tracking-tight leading-tight">
+            Peace on Earth? Global Conflict Atlas &amp; Dynamic Cost Accounting
+          </h1>
+          <p class="mt-2.5 text-sm sm:text-base text-slate-200/90 leading-relaxed">
+            Interactive mapping of active armed conflicts in late 2026, direct human and child-youth exposure, and a 30-year discrete-time simulation of direct losses, GDP opportunity cost, lifetime human capital scarring, social cost accounting, and global trickle-down spillovers.
+          </p>
+        </div>
+        <div class="grid grid-cols-2 gap-3 shrink-0 lg:w-80">
+          <div class="rounded-xl bg-white/10 border border-white/15 p-3.5 backdrop-blur-sm">
+            <div class="text-[11px] uppercase tracking-wider text-amber-200/90 font-medium">30-Yr Modeled Cost</div>
+            <div id="hero-npv" class="text-xl sm:text-2xl font-bold mt-0.5 tabular-nums">$0.0T</div>
+            <div id="hero-npv-sub" class="text-[11px] text-slate-300 mt-0.5">NPV (PPP, 5.0% SDR)</div>
+          </div>
+          <div class="rounded-xl bg-white/10 border border-white/15 p-3.5 backdrop-blur-sm">
+            <div class="text-[11px] uppercase tracking-wider text-sky-200/90 font-medium">Active Scenario</div>
+            <div id="hero-scenario" class="text-base sm:text-lg font-bold mt-1 leading-tight">Baseline 2026</div>
+            <div id="hero-peace-dividend" class="text-[11px] text-emerald-300 mt-1">0% mil. shift</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- HEADLINE KPI STRIP -->
+      <div class="mt-6 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5">
+        <div class="rounded-lg bg-white/8 border border-white/12 px-3 py-2.5">
+          <div class="text-[11px] text-slate-300">Exposed Globally</div>
+          <div class="text-lg font-bold tabular-nums">1 in 6</div>
+          <div class="text-[10px] text-slate-400">ACLED 2026 (+16% YoY)</div>
+        </div>
+        <div class="rounded-lg bg-white/8 border border-white/12 px-3 py-2.5">
+          <div class="text-[11px] text-slate-300">People in Need</div>
+          <div class="text-lg font-bold tabular-nums">234M</div>
+          <div class="text-[10px] text-slate-400">OCHA GHO 2027</div>
+        </div>
+        <div class="rounded-lg bg-white/8 border border-white/12 px-3 py-2.5">
+          <div class="text-[11px] text-slate-300">Forcibly Displaced</div>
+          <div class="text-lg font-bold tabular-nums">118.2M</div>
+          <div class="text-[10px] text-slate-400">UNHCR MYT 2026</div>
+        </div>
+        <div class="rounded-lg bg-white/8 border border-white/12 px-3 py-2.5">
+          <div class="text-[11px] text-slate-300">Children in Conflict</div>
+          <div class="text-lg font-bold tabular-nums text-amber-200">520M</div>
+          <div class="text-[10px] text-slate-400">PRIO/STC (&gt;1 in 5)</div>
+        </div>
+        <div class="rounded-lg bg-white/8 border border-white/12 px-3 py-2.5">
+          <div class="text-[11px] text-slate-300">School Disrupted</div>
+          <div class="text-lg font-bold tabular-nums text-amber-200">258M</div>
+          <div class="text-[10px] text-slate-400">93M out (UNESCO 2026)</div>
+        </div>
+        <div class="rounded-lg bg-white/8 border border-white/12 px-3 py-2.5">
+          <div class="text-[11px] text-slate-300">2025 Violence Cost</div>
+          <div class="text-lg font-bold tabular-nums text-rose-200">$21.8T</div>
+          <div class="text-[10px] text-slate-400">PPP • 10.5% GDP (IEP)</div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- STICKY NAV TABS -->
+  <nav class="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex items-center gap-2 overflow-x-auto">
+      <button class="tab-btn active px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold border border-slate-200 whitespace-nowrap transition" data-tab="atlas">
+        Global Conflict Atlas
+      </button>
+      <button class="tab-btn px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 whitespace-nowrap transition" data-tab="model">
+        Dynamic Cost &amp; Trickle-Down Model
+      </button>
+      <button class="tab-btn px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 whitespace-nowrap transition" data-tab="registry">
+        Conflict Registry (31 Countries)
+      </button>
+      <button class="tab-btn px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 whitespace-nowrap transition" data-tab="methodology">
+        Methodology &amp; Sources
+      </button>
+    </div>
+  </nav>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- ========================================================= -->
+    <!-- TAB 1: GLOBAL CONFLICT ATLAS                              -->
+    <!-- ========================================================= -->
+    <section id="tab-atlas" class="tab-panel space-y-5">
+      <!-- Controls Bar -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider mr-1">Map Layer:</span>
+          <button class="layer-btn active px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 transition" data-layer="tier">ACLED Severity</button>
+          <button class="layer-btn px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition" data-layer="pin">People in Need (PiN)</button>
+          <button class="layer-btn px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition" data-layer="displaced">Displaced (IDPs/Ref.)</button>
+          <button class="layer-btn px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition" data-layer="fatalities">2026 Fatalities</button>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider mr-1">Region:</span>
+          <button class="region-btn active px-2.5 py-1 rounded-md text-xs font-medium border border-slate-200 transition" data-region="All">All</button>
+          <button class="region-btn px-2.5 py-1 rounded-md text-xs font-medium border border-slate-200 bg-white text-slate-700 transition" data-region="Africa">Africa</button>
+          <button class="region-btn px-2.5 py-1 rounded-md text-xs font-medium border border-slate-200 bg-white text-slate-700 transition" data-region="MENA">MENA</button>
+          <button class="region-btn px-2.5 py-1 rounded-md text-xs font-medium border border-slate-200 bg-white text-slate-700 transition" data-region="Asia-Pacific">Asia</button>
+          <button class="region-btn px-2.5 py-1 rounded-md text-xs font-medium border border-slate-200 bg-white text-slate-700 transition" data-region="Europe">Europe</button>
+          <button class="region-btn px-2.5 py-1 rounded-md text-xs font-medium border border-slate-200 bg-white text-slate-700 transition" data-region="Americas">Americas</button>
+        </div>
+      </div>
+
+      <!-- Map + Inspector Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Active Armed Conflicts &amp; Humanitarian Exposure (Late 2026)</h2>
+              <p class="text-xs text-slate-500">Natural Earth vector boundaries (110m). Click any highlighted country to inspect verified 2026 metrics.</p>
+            </div>
+            <div id="map-legend" class="flex flex-wrap items-center gap-3 text-[11px] font-medium text-slate-600"></div>
+          </div>
+
+          <div id="map-container" class="relative w-full h-[360px] sm:h-[430px] rounded-xl bg-slate-50 border border-slate-100 overflow-hidden">
+            <div id="map-status" class="absolute inset-0 flex items-center justify-center text-sm text-slate-500">
+              Loading world atlas vector geometry...
+            </div>
+          </div>
+
+          <div class="mt-3 pt-3 border-t border-slate-100 grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+            <div class="p-2 rounded-lg bg-slate-50">
+              <div class="text-[11px] text-slate-500">Filtered Countries</div>
+              <div id="stat-count" class="text-base font-bold text-slate-900 tabular-nums">31</div>
+            </div>
+            <div class="p-2 rounded-lg bg-slate-50">
+              <div class="text-[11px] text-slate-500">Known PiN Sum</div>
+              <div id="stat-pin" class="text-base font-bold text-sky-700 tabular-nums">—</div>
+            </div>
+            <div class="p-2 rounded-lg bg-slate-50">
+              <div class="text-[11px] text-slate-500">Verified Displaced</div>
+              <div id="stat-disp" class="text-base font-bold text-amber-700 tabular-nums">—</div>
+            </div>
+            <div class="p-2 rounded-lg bg-slate-50">
+              <div class="text-[11px] text-slate-500">Est. Children in PiN (~47%*)</div>
+              <div id="stat-child" class="text-base font-bold text-rose-700 tabular-nums">—</div>
+            </div>
+          </div>
+          <p class="mt-1.5 text-[10px] text-slate-400">
+            *Where country-specific child counts are not separately published in GHO 2027, the aggregate preview applies a transparent indicative demographic share; see individual country cards and Methodology for verified UNICEF figures (e.g., Sudan: 17.9M children in need).
+          </p>
+        </div>
+
+        <!-- Inspector Drawer -->
+        <aside class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between">
+          <div id="country-inspector">
+            <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">Country Inspector</div>
+            <h3 class="text-xl font-bold text-slate-900 mt-1">Select a conflict country</h3>
+            <p class="text-sm text-slate-600 mt-2 leading-relaxed">
+              Click any highlighted nation on the map (or select a Top 10 Extreme country below) to review ACLED 2026 rankings, fatalities, People in Need, displacement, children &amp; youth impacts, GDP/damage estimates, and primary source links.
+            </p>
+            <div class="mt-4">
+              <div class="text-xs font-semibold text-slate-700 mb-2">Quick-Jump: ACLED 2026 Top 10 &amp; Major Crises</div>
+              <div id="quick-jump-chips" class="flex flex-wrap gap-1.5"></div>
+            </div>
+          </div>
+
+          <div class="mt-5 pt-4 border-t border-slate-100 rounded-xl bg-amber-50/70 p-3.5 border border-amber-200/70">
+            <div class="text-xs font-bold text-amber-900">Record Toll on Children (UN CAAC, 2025 Verified)</div>
+            <ul class="mt-1.5 text-xs text-amber-900/90 space-y-1">
+              <li>&bull; <strong>38,558</strong> grave violations affecting <strong>24,174</strong> children</li>
+              <li>&bull; <strong>6,266</strong> killed &amp; <strong>7,958</strong> maimed (14,224 casualties)</li>
+              <li>&bull; <strong>6,607</strong> recruited/used &bull; <strong>5,129</strong> abducted</li>
+              <li>&bull; <strong>8,322</strong> incidents denying humanitarian access</li>
+            </ul>
+            <a href="https://childrenandarmedconflict.un.org/en/news/year-unthinkable-suffering-record-number-children-conflict-victims-grave-violations-2025" target="_blank" rel="noopener noreferrer" class="inline-block mt-2 text-[11px] font-semibold text-amber-900 underline">UN CAAC Report (Jun 2026) &rarr;</a>
+          </div>
+        </aside>
+      </div>
+
+      <!-- Christmas Contextual Card -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div class="text-xs font-semibold text-sky-700 uppercase tracking-wider">Technological Escalation</div>
+          <div class="text-lg font-bold text-slate-900 mt-1">Drone Strikes +83% YoY</div>
+          <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">
+            ACLED documents a 63% surge in combined air and drone strikes in 2026, with standalone drone strikes reaching 52 countries and non-state armed group drone use soaring 156% YoY.
+          </p>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div class="text-xs font-semibold text-rose-700 uppercase tracking-wider">2026 Maritime &amp; Gulf Shock</div>
+          <div class="text-lg font-bold text-slate-900 mt-1">1/5 of Global Oil Disrupted</div>
+          <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">
+            The 2026 Iran War and Strait of Hormuz closure pushed Gulf conflict events up &gt;20&times; YoY, spiked Shanghai–Gulf container rates from ~$1,075 to $5,637/TEU (Aug 2026), and cut global GDP growth forecasts.
+          </p>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div class="text-xs font-semibold text-amber-700 uppercase tracking-wider">Aid vs. Arms Asymmetry</div>
+          <div class="text-lg font-bold text-slate-900 mt-1">0.5% Spent on Peace</div>
+          <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">
+            In 2025, global peacebuilding &amp; peacekeeping totaled $49.2B PPP—just 0.5% of the $9.5T PPP military burden—while OECD DAC ODA fell a historic 23.1% in real terms to $174.3B.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 2: DYNAMIC COST & TRICKLE-DOWN MODEL                  -->
+    <!-- ========================================================= -->
+    <section id="tab-model" class="tab-panel hidden space-y-5">
+      <!-- Scenario Presets & Sliders -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-4">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">Discrete-Time Dynamic Conflict Cost Simulator (2026–2056)</h2>
+            <p class="text-xs text-slate-500">All values in 2025 constant PPP USD ($ Trillions), anchored to IEP GPI 2026, Collier (1999), IMF WEO Apr/Oct 2026, Psacharopoulos &amp; Patrinos (2018), and World Bank CMO Apr 2026.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button class="preset-btn px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-white text-slate-700 transition" data-preset="optimistic">Optimistic Peacebuilding</button>
+            <button class="preset-btn active px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 transition" data-preset="baseline">Baseline Continuation</button>
+            <button class="preset-btn px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-white text-slate-700 transition" data-preset="severe">Severe Escalation</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-4">
+          <div>
+            <div class="flex justify-between text-xs font-semibold text-slate-700 mb-1">
+              <span>Social Discount Rate (r, Ramsey)</span>
+              <span id="val-r" class="text-sky-700 tabular-nums">5.0%</span>
+            </div>
+            <input id="sl-r" type="range" min="2.0" max="8.0" step="0.5" value="5.0" class="w-full" />
+            <div class="flex justify-between text-[10px] text-slate-400"><span>2% (Long-term)</span><span>5% (WB/Health)</span><span>8% (High g)</span></div>
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs font-semibold text-slate-700 mb-1">
+              <span>Conflict Persistence Horizon (T<sub>c</sub>)</span>
+              <span id="val-tc" class="text-sky-700 tabular-nums">5 yrs</span>
+            </div>
+            <input id="sl-tc" type="range" min="1" max="15" step="1" value="5" class="w-full" />
+            <div class="flex justify-between text-[10px] text-slate-400"><span>1 yr (Swift cease)</span><span>5 yrs</span><span>15 yrs (Protracted)</span></div>
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs font-semibold text-slate-700 mb-1">
+              <span>Direct GDP Growth Penalty (&alpha;<sub>c</sub>)</span>
+              <span id="val-alpha" class="text-sky-700 tabular-nums">2.2%/yr</span>
+            </div>
+            <input id="sl-alpha" type="range" min="0.5" max="8.0" step="0.1" value="2.2" class="w-full" />
+            <div class="flex justify-between text-[10px] text-slate-400"><span>0.5% (Low)</span><span>2.2% (Collier)</span><span>8.0% (Severe)</span></div>
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs font-semibold text-slate-700 mb-1">
+              <span>Neighbor Spillover Penalty (&beta;<sub>n</sub>)</span>
+              <span id="val-beta" class="text-sky-700 tabular-nums">0.5%/yr</span>
+            </div>
+            <input id="sl-beta" type="range" min="0.0" max="2.0" step="0.1" value="0.5" class="w-full" />
+            <div class="flex justify-between text-[10px] text-slate-400"><span>0.0%</span><span>0.5% (Murdoch-Sandler)</span><span>2.0%</span></div>
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs font-semibold text-slate-700 mb-1">
+              <span>Military &rarr; Peacebuilding Shift</span>
+              <span id="val-peace" class="text-emerald-700 tabular-nums">0%</span>
+            </div>
+            <input id="sl-peace" type="range" min="0" max="20" step="1" value="0" class="w-full" />
+            <div class="flex justify-between text-[10px] text-slate-400"><span>0% (Status quo)</span><span>10%</span><span>20% (Peace dividend)</span></div>
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs font-semibold text-slate-700 mb-1">
+              <span>Brent Oil Chokepoint Shock</span>
+              <span id="val-brent" class="text-rose-700 tabular-nums">$86/bbl</span>
+            </div>
+            <input id="sl-brent" type="range" min="60" max="120" step="2" value="86" class="w-full" />
+            <div class="flex justify-between text-[10px] text-slate-400"><span>$60 (Pre-war)</span><span>$86 (WB Base)</span><span>$120 (Extended)</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 5-Pillar NPV Cards -->
+      <div class="grid grid-cols-2 lg:grid-cols-6 gap-3">
+        <div class="col-span-2 lg:col-span-1 rounded-2xl bg-slate-900 text-white p-4 shadow-sm">
+          <div class="text-[11px] uppercase tracking-wider text-amber-300 font-semibold">Total 30-Yr NPV</div>
+          <div id="kpi-total" class="text-2xl font-bold mt-1 tabular-nums">$0T</div>
+          <div id="kpi-total-cap" class="text-[11px] text-slate-300 mt-1">Per capita: $0</div>
+        </div>
+        <div class="rounded-2xl bg-white border border-slate-200 p-4 shadow-sm">
+          <div class="text-[11px] font-semibold text-slate-500">1. Direct Violence</div>
+          <div id="kpi-direct" class="text-xl font-bold text-slate-900 mt-1 tabular-nums">$0T</div>
+          <div id="kpi-direct-pct" class="text-[11px] text-slate-500 mt-0.5">0% share</div>
+        </div>
+        <div class="rounded-2xl bg-white border border-slate-200 p-4 shadow-sm">
+          <div class="text-[11px] font-semibold text-sky-700">2. GDP Opportunity</div>
+          <div id="kpi-opp" class="text-xl font-bold text-sky-800 mt-1 tabular-nums">$0T</div>
+          <div id="kpi-opp-pct" class="text-[11px] text-slate-500 mt-0.5">0% share</div>
+        </div>
+        <div class="rounded-2xl bg-white border border-slate-200 p-4 shadow-sm">
+          <div class="text-[11px] font-semibold text-amber-700">3. Lifetime Child/Youth</div>
+          <div id="kpi-hc" class="text-xl font-bold text-amber-800 mt-1 tabular-nums">$0T</div>
+          <div id="kpi-hc-pct" class="text-[11px] text-slate-500 mt-0.5">0% share</div>
+        </div>
+        <div class="rounded-2xl bg-white border border-slate-200 p-4 shadow-sm">
+          <div class="text-[11px] font-semibold text-violet-700">4. Social Cost Acct.</div>
+          <div id="kpi-sca" class="text-xl font-bold text-violet-800 mt-1 tabular-nums">$0T</div>
+          <div id="kpi-sca-pct" class="text-[11px] text-slate-500 mt-0.5">0% share</div>
+        </div>
+        <div class="rounded-2xl bg-white border border-slate-200 p-4 shadow-sm">
+          <div class="text-[11px] font-semibold text-rose-700">5. Trickle-Down Spill.</div>
+          <div id="kpi-spill" class="text-xl font-bold text-rose-800 mt-1 tabular-nums">$0T</div>
+          <div id="kpi-spill-pct" class="text-[11px] text-slate-500 mt-0.5">0% share</div>
+        </div>
+      </div>
+
+      <!-- Charts Row -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <h3 class="text-sm font-bold text-slate-900">30-Year Discounted Cost Flow by Pillar (2026–2056, $T PPP/yr)</h3>
+          <p class="text-xs text-slate-500 mb-3">Notice how lifetime human-capital losses (gold) peak 10–25 years <em>after</em> today's schooling and nutrition shocks as cohorts enter prime working age.</p>
+          <div class="relative h-72 sm:h-80">
+            <canvas id="chart-trajectory"></canvas>
+          </div>
+        </div>
+        <div class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <h3 class="text-sm font-bold text-slate-900">30-Year NPV Composition</h3>
+          <p class="text-xs text-slate-500 mb-3">Present value breakdown across the five accounting categories.</p>
+          <div class="relative h-72 sm:h-80">
+            <canvas id="chart-composition"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Trickle-Down Transmission Cascade -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <h3 class="text-base font-bold text-slate-900 mb-1">Dynamic Trickle-Down &amp; Spillover Transmission Cascade</h3>
+        <p class="text-xs text-slate-500 mb-4">How frontline violence transmits through fiscal, human capital, regional trade, and household balance sheets (updates live with sliders above).</p>
+        <div class="grid grid-cols-1 lg:grid-cols-4 gap-5">
+          <div class="cascade-arrow rounded-xl border border-rose-200 bg-rose-50/60 p-4">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-rose-700">Stage 1 &bull; Shock Origin</div>
+            <div class="text-sm font-bold text-slate-900 mt-1">Armed Violence &amp; Assets</div>
+            <div id="cas-stage1" class="text-lg font-bold text-rose-700 mt-2 tabular-nums">$21.8T/yr</div>
+            <ul class="mt-2 text-[11px] text-slate-700 space-y-1">
+              <li>&bull; &gt;1,200 daily conflict events</li>
+              <li>&bull; Infrastructure destroyed (Ukraine &gt;$195B, Gaza $35.2B, Syria $108B)</li>
+              <li>&bull; Defense crowding out social budgets</li>
+            </ul>
+          </div>
+          <div class="cascade-arrow rounded-xl border border-amber-200 bg-amber-50/60 p-4">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-amber-800">Stage 2 &bull; Human Capital</div>
+            <div class="text-sm font-bold text-slate-900 mt-1">Children, Health &amp; Labor</div>
+            <div id="cas-stage2" class="text-lg font-bold text-amber-800 mt-2 tabular-nums">-$0.0T NPV</div>
+            <ul class="mt-2 text-[11px] text-slate-700 space-y-1">
+              <li>&bull; 258M school-disrupted; 93M out</li>
+              <li>&bull; Mincerian loss: ~9.4%/lost LAYS</li>
+              <li>&bull; Stunting (-20% wage) &amp; PTSD (25.7%)</li>
+            </ul>
+          </div>
+          <div class="cascade-arrow rounded-xl border border-sky-200 bg-sky-50/60 p-4">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-sky-800">Stage 3 &bull; Trade &amp; Contagion</div>
+            <div class="text-sm font-bold text-slate-900 mt-1">Chokepoints &amp; Neighbors</div>
+            <div id="cas-stage3" class="text-lg font-bold text-sky-800 mt-2 tabular-nums">-$0.0T NPV</div>
+            <ul class="mt-2 text-[11px] text-slate-700 space-y-1">
+              <li>&bull; Hormuz oil shock: <span id="cas-brent">$86</span>/bbl</li>
+              <li>&bull; Neighbor drag: -<span id="cas-beta">0.5</span> pp/yr</li>
+              <li>&bull; Freight delay +0.5 pp inflation/100h</li>
+            </ul>
+          </div>
+          <div class="rounded-xl border border-violet-200 bg-violet-50/60 p-4">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-violet-800">Stage 4 &bull; Global Households</div>
+            <div class="text-sm font-bold text-slate-900 mt-1">Debt, Prices &amp; Intergen.</div>
+            <div id="cas-stage4" class="text-lg font-bold text-violet-800 mt-2 tabular-nums">+$0.0T saved</div>
+            <ul class="mt-2 text-[11px] text-slate-700 space-y-1">
+              <li>&bull; &gt;45% FCS high debt-distress risk</li>
+              <li>&bull; Grain/oilseed shipping +17% (2026)</li>
+              <li>&bull; Aid cut -23.1% real (2025 DAC)</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- Funding Asymmetry Chart -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
+          <div>
+            <h3 class="text-sm font-bold text-slate-900">Global Spending Asymmetry: Arms vs. Humanitarian Aid &amp; Peacebuilding (Log Scale, $B USD)</h3>
+            <p class="text-xs text-slate-500">Contrasting nominal USD benchmarks (SIPRI, OCHA, OECD) and PPP peacebuilding/military estimates (IEP). Log scale required because military spending exceeds peacebuilding by ~193&times;.</p>
+          </div>
+        </div>
+        <div class="relative h-72">
+          <canvas id="chart-asymmetry"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 3: CONFLICT REGISTRY TABLE                            -->
+    <!-- ========================================================= -->
+    <section id="tab-registry" class="tab-panel hidden space-y-4">
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Active Conflict Registry — Late 2026 (31 Mapped Countries)</h2>
+          <p class="text-xs text-slate-500">Click column headers to sort. Missing or unpublished figures are explicitly labeled <span class="font-semibold">N/A</span> rather than invented.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <input id="table-search" type="text" placeholder="Search country, actor, driver..." class="px-3 py-1.5 rounded-lg border border-slate-200 text-xs w-56 focus:outline-none focus:border-sky-500" />
+          <select id="table-tier" class="px-3 py-1.5 rounded-lg border border-slate-200 text-xs bg-white">
+            <option value="All">All Tiers</option>
+            <option value="Extreme">Extreme (ACLED #1–10)</option>
+            <option value="High">High (Iran War)</option>
+            <option value="Active/Crisis">Active / Crisis</option>
+            <option value="Gulf Spillover">Gulf Spillover (&gt;20&times;)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
+        <table class="w-full text-left border-collapse min-w-[820px]">
+          <thead class="bg-slate-50 border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-600">
+            <tr>
+              <th class="sortable px-4 py-3 font-semibold" data-sort="name">Country / Theater</th>
+              <th class="sortable px-3 py-3 font-semibold" data-sort="region">Region</th>
+              <th class="sortable px-3 py-3 font-semibold" data-sort="tierOrder">Severity Tier</th>
+              <th class="sortable px-3 py-3 font-semibold text-right" data-sort="fatalitiesNum">Fatalities (2026/Cum.)</th>
+              <th class="sortable px-3 py-3 font-semibold text-right" data-sort="pinM">PiN (GHO 2027)</th>
+              <th class="sortable px-3 py-3 font-semibold text-right" data-sort="dispM">Displaced (M)</th>
+              <th class="px-4 py-3 font-semibold">Macro / Economic &amp; Child Impact</th>
+              <th class="px-3 py-3 font-semibold">Source</th>
+            </tr>
+          </thead>
+          <tbody id="registry-tbody" class="divide-y divide-slate-100 text-xs"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 4: METHODOLOGY & SOURCES                              -->
+    <!-- ========================================================= -->
+    <section id="tab-methodology" class="tab-panel hidden space-y-5">
+      <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+        <h2 class="text-lg font-bold text-slate-900">Analytical Framework, Equations &amp; Data-Basis Reconciliation</h2>
+        <p class="text-sm text-slate-700 leading-relaxed">
+          To preserve econometric integrity, this tool strictly separates <strong>constant 2025 Purchasing Power Parity (PPP)</strong> macroeconomic welfare estimates (IEP Global Peace Index 2026) from <strong>current nominal USD</strong> fiscal and damage figures (SIPRI military expenditure, OCHA humanitarian appeals, World Bank/UN RDNA assessments, and OECD DAC ODA). Because global PPP GDP ($207.7T implied by IEP) exceeds market-exchange nominal GDP, ratios should only be taken within the same valuation basis.
+        </p>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="math-box rounded-xl p-4 text-xs leading-relaxed">
+            <div class="text-amber-300 font-bold mb-1">1. Total Present Value (Social Cost Accounting)</div>
+            NPV(r) = &Sigma;<sub>t=0..30</sub> [ C<sub>direct,t</sub> + C<sub>opp,t</sub> + C<sub>HC,t</sub> + C<sub>SCA,t</sub> + C<sub>spill,t</sub> ] / (1 + r)<sup>t</sup><br/><br/>
+            <span class="text-slate-400">Ramsey Rule SDR:</span> r = &delta; + &gamma;&middot;g<br/>
+            <span class="text-slate-400">Benchmarks:</span> 3% (Health/EC), 5% (Mode/WB), 6% (WB 3% growth)
+          </div>
+          <div class="math-box rounded-xl p-4 text-xs leading-relaxed">
+            <div class="text-amber-300 font-bold mb-1">2. GDP Opportunity Cost &amp; Rebound Engine</div>
+            g<sub>act,t</sub> = g<sub>base</sub> &minus; &alpha;<sub>c</sub>&middot;I(t &lt; T<sub>c</sub>) + &alpha;<sub>r</sub>&middot;I(t &ge; T<sub>c</sub>)&middot;e<sup>&minus;0.2(t&minus;T<sub>c</sub>)</sup><br/>
+            C<sub>opp,t</sub> = Y<sub>cf,t</sub> &minus; Y<sub>act,t</sub><br/>
+            <span class="text-slate-400">Defaults:</span> g<sub>base</sub> = 3.1%, &alpha;<sub>c</sub> = 2.2% (Collier 1999), &alpha;<sub>r</sub> = +1.13% (Collier &amp; Hoeffler 2004)
+          </div>
+          <div class="math-box rounded-xl p-4 text-xs leading-relaxed">
+            <div class="text-amber-300 font-bold mb-1">3. Lifetime Human Capital (Children &amp; Youth)</div>
+            Anchored to 258M crisis-disrupted learners (93M out of school; UNESCO/ECW Jul 2026), World Bank PV loss ($25,000/student at 0.9 LAYS), Mincerian wage return (9.3%–9.5%/yr; female +2 pp), stunting wage penalty (&minus;20% adult income on 38M U5 nutrition-affected), and PTSD/depression drag (25.7% / 38.7% active war), phased in over working years t = 1..30.
+          </div>
+          <div class="math-box rounded-xl p-4 text-xs leading-relaxed">
+            <div class="text-amber-300 font-bold mb-1">4. Trickle-Down &amp; Global Spillovers</div>
+            Includes Murdoch &amp; Sandler neighbor contagion (&minus;&beta;<sub>n</sub>/yr per neighboring war on regional GDP pool), 2026 Strait of Hormuz / Red Sea oil-price shock (World Bank CMO Apr 2026: $86/bbl baseline, 35% seaborne crude transit), freight-delay inflation (+0.5 pp per 100h delay, IMF WP 2026/026), and LIC debt distress (&gt;45% FCS at high risk).
+          </div>
+        </div>
+
+        <div class="rounded-xl bg-slate-50 border border-slate-200 p-4">
+          <h3 class="text-sm font-bold text-slate-900 mb-2">Verified Limitations &amp; Transparency Notes</h3>
+          <ul class="text-xs text-slate-700 space-y-1.5 list-disc pl-5">
+            <li><strong>ACLED #11–50 ranks:</strong> ACLED publicly highlights the Top 10 Extreme tier (#1 Myanmar to #10 Brazil), Iran entering the Top 30 High tier, and the 5 Gulf states experiencing &gt;20&times; violent event spikes. Because individual rank numbers for #11–50 require the downloadable Excel annex, those countries are conservatively labeled <em>Active/Crisis</em> or <em>Gulf Spillover</em> rather than assigned guessed ranks.</li>
+            <li><strong>Child &amp; youth disaggregation:</strong> Global totals (520M children in conflict zones per PRIO/Save the Children; 258M school-disrupted per UNESCO/ECW; 24,174 UN-verified child victims of grave violations in 2025) and country-specific verified figures (e.g., Sudan 17.9M children in need; Gaza 21,976 children killed) are directly sourced. Aggregate country-filter previews note the ~47% indicative share transparently.</li>
+            <li><strong>VSL vs. Human Capital:</strong> Lifetime human-capital and Social Cost Accounting figures here represent modeled welfare lower bounds; they do not price the intrinsic moral value of a human life, which exceeds pure earnings metrics.</li>
+            <li><strong>Offline/network note:</strong> This single-file app loads Chart.js, D3, TopoJSON, Tailwind, and Natural Earth `world-atlas@2.0.2/countries-110m.json` from public CDNs (jsDelivr / unpkg). Internet access is required for initial rendering of map geometry and charts.</li>
+          </ul>
+        </div>
+
+        <div>
+          <h3 class="text-sm font-bold text-slate-900 mb-2">Primary Sources &amp; Empirical Bibliography</h3>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
+            <a href="https://acleddata.com/series/acled-conflict-index" target="_blank" rel="noopener noreferrer" class="p-2.5 rounded-lg border border-slate-200 hover:border-sky-400 hover:bg-sky-50/40 transition block">
+              <div class="font-semibold text-slate-900">ACLED 2026 Conflict Index (Dec 14, 2026)</div>
+              <div class="text-slate-500">Top 10 Extreme tier, 1 in 6 exposed, +63% air/drone strikes</div>
+            </a>
+            <a href="https://www.unocha.org/publications/report/world/global-humanitarian-overview-2027-7-december-2026" target="_blank" rel="noopener noreferrer" class="p-2.5 rounded-lg border border-slate-200 hover:border-sky-400 hover:bg-sky-50/40 transition block">
+              <div class="font-semibold text-slate-900">OCHA Global Humanitarian Overview 2027 (Dec 7, 2026)</div>
+              <div class="text-slate-500">234M People in Need, 148M targeted, $37B appeal</div>
+            </a>
+            <a href="https://www.economicsandpeace.org/wp-content/uploads/2026/06/Global-Peace-Index-2026-Report.pdf" target="_blank" rel="noopener noreferrer" class="p-2.5 rounded-lg border border-slate-200 hover:border-sky-400 hover:bg-sky-50/40 transition block">
+              <div class="font-semibold text-slate-900">IEP Global Peace Index 2026 (Jun 2026)</div>
+              <div class="text-slate-500">$21.81T PPP violence cost, $9.5T military, $49.2B peacebuilding</div>
+            </a>
+            <a href="https://www.sipri.org/publications/2026/sipri-fact-sheets/trends-world-military-expenditure-2025" target="_blank" rel="noopener noreferrer" class="p-2.5 rounded-lg border border-slate-200 hover:border-sky-400 hover:bg-sky-50/40 transition block">
+              <div class="font-semibold text-slate-900">SIPRI Military Expenditure Fact Sheet (Apr 2026)</div>
+              <div class="text-slate-500">$2,887B nominal 2025 spending (2.5% of global GDP)</div>
+            </a>
+            <a href="https://www.unhcr.org/sites/default/files/docs/default/2026-11/mid-year-trends-report-2026.pdf" target="_blank" rel="noopener noreferrer" class="p-2.5 rounded-lg border border-slate-200 hover:border-sky-400 hover:bg-sky-50/40 transition block">
+              <div class="font-semibold text-slate-900">UNHCR Mid-Year Trends 2026 (Nov 17, 2026)</div>
+              <div class="text-slate-500">118.2M forcibly displaced (41.7M refugees, 69.4M conflict IDPs)</div>
+            </a>
+            <a href="https://childrenandarmedconflict.un.org/en/news/year-unthinkable-suffering-record-number-children-conflict-victims-grave-violations-2025" target="_blank" rel="noopener noreferrer" class="p-2.5 rounded-lg border border-slate-200 hover:border-sky-400 hover:bg-sky-50/40 transition block">
+              <div class="font-semibold text-slate-900">UN CAAC Annual Report A/80/723 (Jun 2026)</div>
+              <div class="text-slate-500">38,558 verified grave violations; 24,174 child victims (2025)</div>
+            </a>
+            <a href="https://www.oecd.org/en/data/insights/data-explainers/2026/04/a-historic-decline-in-foreign-aid-preliminary-2025-oda-data.html" target="_blank" rel="noopener noreferrer" class="p-2.5 rounded-lg border border-slate-200 hover:border-sky-400 hover:bg-sky-50/40 transition block">
+              <div class="font-semibold text-slate-900">OECD DAC Preliminary 2025 ODA (Apr 2026)</div>
+              <div class="text-slate-500">$174.3B (-23.1% real YoY); humanitarian ODA -35.8%</div>
+            </a>
+            <a href="https://www.imf.org/en/publications/weo/issues/2026/10/13/world-economic-outlook-october-2026" target="_blank" rel="noopener noreferrer" class="p-2.5 rounded-lg border border-slate-200 hover:border-sky-400 hover:bg-sky-50/40 transition block">
+              <div class="font-semibold text-slate-900">IMF World Economic Outlook (Apr &amp; Oct 2026)</div>
+              <div class="text-slate-500">3.1% 2026 global growth, conflict-recovery local projections</div>
+            </a>
+            <a href="https://openknowledge.worldbank.org/bitstreams/497b52a8-8294-4d4d-8c5f-d88fd6686f87/download" target="_blank" rel="noopener noreferrer" class="p-2.5 rounded-lg border border-slate-200 hover:border-sky-400 hover:bg-sky-50/40 transition block">
+              <div class="font-semibold text-slate-900">World Bank Commodity Markets Outlook (Apr 2026)</div>
+              <div class="text-slate-500">Hormuz disruption, Brent $86/bbl baseline, +16% commodities</div>
+            </a>
+            <a href="https://www.unesco.org/en/articles/crises-grow-unesco-advances-efforts-keep-every-child-learning" target="_blank" rel="noopener noreferrer" class="p-2.5 rounded-lg border border-slate-200 hover:border-sky-400 hover:bg-sky-50/40 transition block">
+              <div class="font-semibold text-slate-900">UNESCO / ECW Crisis Education Update (Jul 2026)</div>
+              <div class="text-slate-500">258M crisis-disrupted learners, 93M out of school</div>
+            </a>
+            <a href="https://www.worldbank.org/en/news/press-release/2026/02/23/updated-ukraine-recovery-and-reconstruction-needs-assessment-released" target="_blank" rel="noopener noreferrer" class="p-2.5 rounded-lg border border-slate-200 hover:border-sky-400 hover:bg-sky-50/40 transition block">
+              <div class="font-semibold text-slate-900">World Bank Ukraine RDNA5 (Feb 2026) &amp; Gaza RDNA (Apr 2026)</div>
+              <div class="text-slate-500">Ukraine $588B recovery needs; Gaza $71.4B recovery needs</div>
+            </a>
+            <a href="https://www.prio.org/comments/1829" target="_blank" rel="noopener noreferrer" class="p-2.5 rounded-lg border border-slate-200 hover:border-sky-400 hover:bg-sky-50/40 transition block">
+              <div class="font-semibold text-slate-900">PRIO / Save the Children (Nov 2025)</div>
+              <div class="text-slate-500">520M children within 50 km of conflict zones (1 in 5 globally)</div>
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="max-w-7xl mx-auto px-4 sm:px-6 py-6 text-center text-[11px] text-slate-500">
+    Global Conflict Atlas &amp; Dynamic Cost Accounting &bull; Grounded as of December 25, 2026 &bull; Data: ACLED, OCHA, UNHCR, UNICEF, UN CAAC, IEP, SIPRI, World Bank, IMF, OECD, UNESCO, PRIO.
+  </footer>
+
+  <div id="map-tooltip" class="map-tooltip"></div>
+
+  <script>
+    // =========================================================================
+    // 1. GROUNDED CONFLICT DATASET (31 countries mapped by ISO 3166-1 numeric)
+    // =========================================================================
+    const CONFLICTS = [
+      { iso: "104", name: "Myanmar", region: "Asia-Pacific", tier: "Extreme", rankLabel: "ACLED #1", tierOrder: 1, fatalities: ">11,800 (2026); >100k cum.", fatalitiesNum: 11800, pin: "14.8M (+2.0M Rohingya)", pinM: 14.8, displaced: "5.3M (3.9M IDPs)", dispM: 5.3, children: "Top 5 UN CAAC grave violations; 2,029 landmine casualties (2025, 155 children).", econ: "FY2026/27f GDP cut to +1.0%; FX MMK 5,100/USD (-22% YoY); deficit 5.7% GDP.", actors: "Military junta (SAC) vs. >50 active NSAGs/EAOs (most fragmented globally).", url: "https://acleddata.com/series/acled-conflict-index" },
+      { iso: "566", name: "Nigeria", region: "Africa", tier: "Extreme", rankLabel: "ACLED #2", tierOrder: 2, fatalities: ">15,400 (2026, ~42/day)", fatalitiesNum: 15400, pin: "5.9M (3-mo bridge)", pinM: 5.9, displaced: "N/A in session", dispM: 0, children: "Top 5 UN CAAC (2025); 6 in 10 children experience violence; 102 abduction incidents.", econ: ">100M (~45% pop.) within 5 km of political violence.", actors: "Boko Haram, ISWAP, NW armed bandits, intercommunal militias (14 NSAGs).", url: "https://punchng.com/nigeria-ranks-second-globally-in-conflict-deaths-records-over-15400-fatalities-report/" },
+      { iso: "887", name: "Yemen", region: "MENA", tier: "Extreme", rankLabel: "ACLED #3", tierOrder: 3, fatalities: "2,361 (WHO 2026 est.)", fatalitiesNum: 2361, pin: "21.7M", pinM: 21.7, displaced: "UN warns >800k by May 2027", dispM: 0.4, children: "Widespread food insecurity; 3/4 of pop. below poverty line.", econ: "Real GDP -1.5% (2025 & 2026e); Bab el-Mandeb shipping at lowest since 2019.", actors: "Houthi forces vs. Yemeni govt/PLC, Red Sea & Saudi border escalation.", url: "https://www.worldbank.org/en/news/press-release/2026/12/16/renewed-conflict-deepens-economic-strain-in-yemen" },
+      { iso: "275", name: "Palestine", region: "MENA", tier: "Extreme", rankLabel: "ACLED #4", tierOrder: 4, fatalities: "74,746 Gaza cum. (1,222 WB)", fatalitiesNum: 75968, pin: "3.8M (OPT)", pinM: 3.8, displaced: "6.0M UNRWA (incl. 1.4M IDPs)", dispM: 6.0, children: "Gaza: 21,976 children killed cum. (387 post-Oct 2025); WB: 255 killed. #1 UN CAAC w/ Israel.", econ: "Gaza direct damage $35.2B; recovery $71.4B (RDNA Apr 2026); GDP/cap ~$200.", actors: "IDF, Hamas, PIJ, West Bank factions & settler violence; ~80% diffusion.", url: "https://thedocs.worldbank.org/en/doc/e539cbf23b348c3d4fc69b8a7e9c9d7d-0280062026/original/Gaza-RDNA-2026-Final-April-19.pdf" },
+      { iso: "120", name: "Cameroon", region: "Africa", tier: "Extreme", rankLabel: "ACLED #5", tierOrder: 5, fatalities: "N/A", fatalitiesNum: 0, pin: "2.6M", pinM: 2.6, displaced: "N/A", dispM: 0, children: "39% child labor prevalence (ILO/UNICEF benchmark).", econ: "2nd most fragmented conflict globally (#2 ACLED fragmentation).", actors: "Anglophone separatists & Boko Haram/ISWAP in Far North.", url: "https://acleddata.com/series/acled-conflict-index" },
+      { iso: "586", name: "Pakistan", region: "Asia-Pacific", tier: "Extreme", rankLabel: "ACLED #6", tierOrder: 6, fatalities: "7,636 (2026)", fatalitiesNum: 7636, pin: "No GHO HNRP", pinM: 0, displaced: "N/A", dispM: 0, children: "1,959 events targeting civilians; severe displacement/insecurity in KP & Balochistan.", econ: "High security drag; 12 active NSAGs; #6 globally for protests.", actors: "TTP militancy, Balochistan separatists, Afghanistan border tensions.", url: "https://www.arabnews.pk/pakistan/pakistan-among-worlds-six-most-conflict-affected-countries-as-monitor-warns-of-worse-2027-3010962" },
+      { iso: "760", name: "Syria", region: "MENA", tier: "Extreme", rankLabel: "ACLED #7", tierOrder: 7, fatalities: "N/A", fatalitiesNum: 0, pin: "15.6M (+10.6M 3RP)", pinM: 15.6, displaced: "6.5M IDPs (mid-2025)", dispM: 6.5, children: "Elevated child marriage & education disruption; >3.7M returnees Dec 2024–Jul 2026.", econ: "Damage $108B; reconstruction $216B ($140B–$345B); GDP +8–10% (2026e) off low base.", actors: "Sectarian clashes, Druze insurgency, Israeli strikes, ISIS remnants.", url: "https://www.worldbank.org/en/news/press-release/2025/10/21/syria-s-post-conflict-reconstruction-costs-estimated-at-216-billion" },
+      { iso: "332", name: "Haiti", region: "Americas", tier: "Extreme", rankLabel: "ACLED #8", tierOrder: 8, fatalities: "N/A", fatalitiesNum: 0, pin: "6.5M", pinM: 6.5, displaced: "1.5M displaced (WB Oct 2026)", dispM: 1.5, children: "2,088 verified UN CAAC violations (1,661 children, 2025); GBV +25% YoY.", econ: "Real GDP -1.5% (FY25/26e, 8th contraction); inflation 21.5%; poverty 50.8%.", actors: "Viv Ansanm gang coalition vs. state/multinational forces (#3 fragmentation).", url: "https://documents1.worldbank.org/curated/en/099535510152624742/pdf/Bulk-2771a648-5d6e-42b3-901f-fc796e706bfa.pdf" },
+      { iso: "804", name: "Ukraine", region: "Europe", tier: "Extreme", rankLabel: "ACLED #9", tierOrder: 9, fatalities: ">61,900 (2026, #1 deadliest)", fatalitiesNum: 61900, pin: "8.4M", pinM: 8.4, displaced: "367k fled + 296k IDPs H1 2026", dispM: 0.66, children: "Top UN CAAC for attacks on schools/hospitals & access denials; heavy drone toll.", econ: "Damage >$195B; recovery ~$588B (RDNA5); defense 40% GDP (SIPRI); debt 105.7%.", actors: "Russian Armed Forces vs. Ukrainian Armed Forces; drone/missile attrition.", url: "https://www.worldbank.org/en/news/press-release/2026/02/23/updated-ukraine-recovery-and-reconstruction-needs-assessment-released" },
+      { iso: "076", name: "Brazil", region: "Americas", tier: "Extreme", rankLabel: "ACLED #10", tierOrder: 10, fatalities: "N/A", fatalitiesNum: 0, pin: "No GHO HNRP", pinM: 0, displaced: "N/A", dispM: 0, children: "High urban armed violence affecting youth (LAC child homicide >3× global avg).", econ: "New entrant to Top 10; localized security & urban productivity drag.", actors: "Organized crime factions / drug gangs vs. state police forces.", url: "https://acleddata.com/series/acled-conflict-index" },
+      { iso: "729", name: "Sudan", region: "Africa", tier: "Active/Crisis", rankLabel: "GPI #162", tierOrder: 11, fatalities: "Tens of thousands+ (contested)", fatalitiesNum: 20000, pin: "34.3M (+5.7M RRP)", pinM: 34.3, displaced: "12.6M (8.7M IDPs, 4.7M fled*)", dispM: 12.6, children: "17.9M children in need; 10.3M out of school; 8.8M acute malnutrition (UNICEF HAC 2027).", econ: "GDP -29.4% (2023), -14% (2024); unlikely pre-war GDP before 2031; inflation 170%.", actors: "SAF vs. RSF & allied militias; drone strikes in Darfur & Kordofan.", url: "https://www.unicef.org/media/187061/file/2027-HAC-Appeal-Sudan.pdf" },
+      { iso: "180", name: "DR Congo", region: "Africa", tier: "Active/Crisis", rankLabel: "GPI #161", tierOrder: 12, fatalities: "467 terrorism (GTI); eastern war N/A", fatalitiesNum: 467, pin: "22.3M", pinM: 22.3, displaced: "6.8M (5.4M IDPs, 1.4M ref.)", dispM: 6.8, children: "4,114 verified UN CAAC violations (3,263 children, 2025); >35k sexual violence cases (9 mo 2025).", econ: "GDP +5.4% (2026f, mining-led); extreme poverty 80.5% ($3/day PPP); Ebola outbreak.", actors: "FARDC vs. M23, ADF, FDLR & eastern armed groups.", url: "https://humanitarianaction.info/document/global-humanitarian-overview-2027/article/gho-2027-global-humanitarian-overview" },
+      { iso: "364", name: "Iran", region: "MENA", tier: "High", rankLabel: "ACLED Top 30", tierOrder: 13, fatalities: ">7,000 (2026, >5× 2025)", fatalitiesNum: 7000, pin: "No GHO HNRP", pinM: 0, displaced: "~3.0M IDPs (Mar 2026 UN est.)", dispM: 3.0, children: "≥168 killed (mostly girls) in Minab school strike (Feb 28, 2026).", econ: "IEP est. -15% (-$267B) ceasefire to -25% (-$446B) escalation; infra $80B–$350B.", actors: "US & Israel vs. Iran/IRGC; Strait of Hormuz closure; domestic unrest.", url: "https://www.thenationalnews.com/business/economy/2026/06/09/cost-of-peace-global-economy-missing-out-on-22-trillion-due-to-us-iran-war/" },
+      { iso: "682", name: "Saudi Arabia", region: "MENA", tier: "Gulf Spillover", rankLabel: ">20× events", tierOrder: 20, fatalities: "3 (reported Iran-war strikes)", fatalitiesNum: 3, pin: "No GHO HNRP", pinM: 0, displaced: "N/A", dispM: 0, children: "Low direct; regional escalation risk.", econ: "IEP GDP loss -1.5% (-$43B) to -6% (-$174B). SIPRI military: $83.2B (6.5% GDP).", actors: "Iran & Houthi missile/drone spillover (incl. Riyadh Dec 2026).", url: "https://acleddata.com/series/acled-conflict-index" },
+      { iso: "784", name: "UAE", region: "MENA", tier: "Gulf Spillover", rankLabel: ">20× events", tierOrder: 21, fatalities: "15 (reported Iran-war strikes)", fatalitiesNum: 15, pin: "No GHO HNRP", pinM: 0, displaced: "N/A", dispM: 0, children: "Low direct; maritime/aviation disruption.", econ: "IEP GDP loss -1.5% (-$15B) to -8% (-$81B). GCC cost >$200B (Allianz Nov 2026).", actors: "Strait of Hormuz spillover & missile/drone incidents.", url: "https://acleddata.com/series/acled-conflict-index" },
+      { iso: "414", name: "Kuwait", region: "MENA", tier: "Gulf Spillover", rankLabel: ">20× events", tierOrder: 22, fatalities: "12 (reported Iran-war strikes)", fatalitiesNum: 12, pin: "No GHO HNRP", pinM: 0, displaced: "N/A", dispM: 0, children: "Low direct.", econ: "IEP GDP loss -2% (-$5.7B) to -10% (-$28.3B).", actors: "Iran War spillover targeting regional bases & shipping.", url: "https://acleddata.com/series/acled-conflict-index" },
+      { iso: "512", name: "Oman", region: "MENA", tier: "Gulf Spillover", rankLabel: ">20× events", tierOrder: 23, fatalities: "14 (reported Iran-war strikes)", fatalitiesNum: 14, pin: "No GHO HNRP", pinM: 0, displaced: "N/A", dispM: 0, children: "Low direct.", econ: "IEP GDP loss -1% (-$2.5B) to -5% (-$12.4B).", actors: "Strait of Hormuz maritime & regional spillover.", url: "https://acleddata.com/series/acled-conflict-index" },
+      { iso: "422", name: "Lebanon", region: "MENA", tier: "Active/Crisis", rankLabel: "Active", tierOrder: 14, fatalities: "2,500–4,386 (2026 war est.)", fatalitiesNum: 4386, pin: "In Syria 3RP", pinM: 0, displaced: "330k IDPs; 325k fled to Syria", dispM: 0.65, children: "294 verified UN CAAC violations (281 children, 2025).", econ: "GDP reversed from +4.2% (2025) to -6.4% (2026f); inflation 17.5%.", actors: "Israel (IDF) vs. Hezbollah; April 2026 ceasefire.", url: "https://www.worldbank.org/en/news/press-release/2026/08/21/renewed-conflict-derails-lebanon-s-fragile-economic-recovery" },
+      { iso: "376", name: "Israel", region: "MENA", tier: "Active/Crisis", rankLabel: "GPI #159", tierOrder: 14, fatalities: "1,195 (Oct 7); 2026 N/A", fatalitiesNum: 0, pin: "No GHO HNRP", pinM: 0, displaced: "N/A", dispM: 0, children: "Top 5 UN CAAC context w/ OPT (2025).", econ: "IEP GDP loss -2% (-$12.2B) to -7% (-$42.7B); SIPRI military $48.3B (7.8% GDP).", actors: "IDF vs. Hamas, Hezbollah, Houthis, Iran.", url: "https://www.sipri.org/publications/2026/sipri-fact-sheets/trends-world-military-expenditure-2025" },
+      { iso: "643", name: "Russia", region: "Europe", tier: "Active/Crisis", rankLabel: "GPI #163", tierOrder: 14, fatalities: "Combined w/ Ukraine", fatalitiesNum: 0, pin: "No GHO HNRP", pinM: 0, displaced: "N/A", dispM: 0, children: "Indirect economic/demographic burden.", econ: "Least peaceful country on 2026 GPI; SIPRI military [$190B] (7.5% GDP).", actors: "Russian Armed Forces vs. Ukraine; Ukrainian drone strikes on energy plants.", url: "https://www.sipri.org/publications/2026/sipri-fact-sheets/trends-world-military-expenditure-2025" },
+      { iso: "706", name: "Somalia", region: "Africa", tier: "Active/Crisis", rankLabel: "Active", tierOrder: 14, fatalities: "N/A", fatalitiesNum: 0, pin: "5.8M", pinM: 5.8, displaced: "N/A", dispM: 0, children: "Top 5 UN CAAC country for grave violations (2025).", econ: "Chronic fragility & humanitarian dependence.", actors: "Al-Shabaab, ISIS-Puntland vs. Somali govt & partners.", url: "https://humanitarianaction.info/document/global-humanitarian-overview-2027/article/gho-2027-global-humanitarian-overview" },
+      { iso: "854", name: "Burkina Faso", region: "Africa", tier: "Active/Crisis", rankLabel: "Sahel", tierOrder: 14, fatalities: "Sahel >50% global terrorism", fatalitiesNum: 0, pin: "3.7M", pinM: 3.7, displaced: "~2.0M IDPs", dispM: 2.0, children: "42% child labor rate (ILO/UNICEF benchmark).", econ: "GDP +4.9% (2026f, oil shock drag); poverty 33.2% ($3/day PPP).", actors: "JNIM, ISSP vs. military junta & partners.", url: "https://documents1.worldbank.org/curated/en/099946209182637610/pdf/IDU-2ececeb1-f658-4473-a030-5f0116355c7e.pdf" },
+      { iso: "466", name: "Mali", region: "Africa", tier: "Active/Crisis", rankLabel: "Sahel", tierOrder: 14, fatalities: "Sahel >50% global terrorism", fatalitiesNum: 0, pin: "5.0M", pinM: 5.0, displaced: "~400k IDPs", dispM: 0.4, children: "High acute food insecurity & school closures.", econ: "Disrupted transport & mining-corridor insecurity.", actors: "JNIM, ISSP, Tuareg FLA vs. military junta & Africa Corps.", url: "https://humanitarianaction.info/document/global-humanitarian-overview-2027/article/gho-2027-global-humanitarian-overview" },
+      { iso: "562", name: "Niger", region: "Africa", tier: "Active/Crisis", rankLabel: "Sahel", tierOrder: 14, fatalities: "Sahel >50% global terrorism", fatalitiesNum: 0, pin: "3.0M", pinM: 3.0, displaced: "~460k IDPs", dispM: 0.46, children: "Severe youth vulnerability; high fertility & poverty.", econ: "GDP +7.0% (2026e, oil/mining); poverty 47.7% ($3/day PPP).", actors: "JNIM, ISSP, cross-border Sahel insurgency.", url: "https://humanitarianaction.info/document/global-humanitarian-overview-2027/article/gho-2027-global-humanitarian-overview" },
+      { iso: "231", name: "Ethiopia", region: "Africa", tier: "Active/Crisis", rankLabel: "Active", tierOrder: 14, fatalities: "N/A", fatalitiesNum: 0, pin: "15.5M (SIDA est.)", pinM: 15.5, displaced: "1.12M Tigray returnees", dispM: 1.12, children: "UNICEF 2026 targeted 6.3M children; 45% child labor rate.", econ: "Renewed Tigray/Afar/Amhara/Oromia disruptions.", actors: "Federal forces vs. Amhara/Oromia militias; renewed northern clashes.", url: "https://www.unicef.org/media/186761/file/2027-HAC-Appeal-Ethiopia.pdf" },
+      { iso: "728", name: "South Sudan", region: "Africa", tier: "Active/Crisis", rankLabel: "Active", tierOrder: 14, fatalities: "N/A", fatalitiesNum: 0, pin: "11.7M", pinM: 11.7, displaced: ">280k Jonglei (early 2026)", dispM: 0.28, children: "48% child labor (highest benchmark); 5M children affected (incl. climate).", econ: "Record 8.7M face severe food insecurity; oil transit shocks from Sudan.", actors: "Intercommunal & political violence, Sudan conflict spillovers.", url: "https://www.unicef.org/media/180661/file/Bound%20by%20humanity%20-%20UNICEF%20protecting%20children%20in%20conflict%20May%202026.pdf.pdf" },
+      { iso: "004", name: "Afghanistan", region: "Asia-Pacific", tier: "Active/Crisis", rankLabel: "Active", tierOrder: 14, fatalities: "N/A", fatalitiesNum: 0, pin: "16.3M", pinM: 16.3, displaced: "396k returned / 34k fled H1", dispM: 0.43, children: "1,070 verified UN CAAC violations (600 children, 2025); severe girls' school ban.", econ: "OCHA HNRP 2026 only 35.1% funded ($0.60B / $1.71B).", actors: "Taliban, ISIS-K, Pakistan border clashes & forced returns.", url: "https://humanitarianaction.info/document/global-humanitarian-overview-2027/article/gho-2027-global-humanitarian-overview" },
+      { iso: "508", name: "Mozambique", region: "Africa", tier: "Active/Crisis", rankLabel: "Active", tierOrder: 14, fatalities: "N/A", fatalitiesNum: 0, pin: "3.0M", pinM: 3.0, displaced: "663,664 IDPs (Jun 2026)", dispM: 0.66, children: "High abduction & displacement risk in Cabo Delgado.", econ: "Delayed northern energy investments & climate shocks.", actors: "ISIS-Mozambique insurgency in Cabo Delgado.", url: "https://humanitarianaction.info/document/global-humanitarian-overview-2027/article/gho-2027-global-humanitarian-overview" },
+      { iso: "170", name: "Colombia", region: "Americas", tier: "Active/Crisis", rankLabel: "Active", tierOrder: 14, fatalities: "N/A", fatalitiesNum: 0, pin: "7.8M", pinM: 7.8, displaced: "Hosts ~2.8M migrants; top-5 IDPs", dispM: 2.8, children: "575 verified UN CAAC violations (449 children, 2025).", econ: "Persistent rural insecurity & rising NSAG drone attacks.", actors: "FARC dissidents, ELN, Clan del Golfo.", url: "https://childrenandarmedconflict.un.org/sites/default/files/2026-06/A_80_723--S_2026_357-EN.pdf" },
+      { iso: "218", name: "Ecuador", region: "Americas", tier: "Active/Crisis", rankLabel: "Active", tierOrder: 14, fatalities: "6,285 (Jan–Sep 2026); 9,284 (2025)", fatalitiesNum: 6285, pin: "No GHO HNRP", pinM: 0, displaced: "N/A", dispM: 0, children: "High youth recruitment & violence exposure in coastal cities.", econ: "Severe gang/extortion drag on SMEs, ports & tourism.", actors: "Los Lobos, Los Tiguerones, Los Choneros vs. state.", url: "https://www.vidalibreplan.com/en/insights/ecuador-homicide-statistics-2026" },
+      { iso: "484", name: "Mexico", region: "Americas", tier: "Active/Crisis", rankLabel: "Active", tierOrder: 14, fatalities: "N/A", fatalitiesNum: 0, pin: "No GHO HNRP", pinM: 0, displaced: "N/A", dispM: 0, children: "Elevated cartel violence exposure & forced displacement.", econ: "Chronic security tax on investment & logistics corridors.", actors: "Sinaloa/Los Chapitos & rival cartels vs. security forces.", url: "https://acleddata.com/update/latin-america-and-caribbean-overview-february-2026" }
+    ];
+
+    const byIso = {};
+    CONFLICTS.forEach(c => { byIso[c.iso] = c; });
+
+    // State
+    let state = {
+      activeTab: "atlas",
+      layer: "tier",
+      region: "All",
+      selectedIso: "729", // Default to Sudan (largest humanitarian crisis)
+      sortCol: "tierOrder",
+      sortAsc: true,
+      search: "",
+      tierFilter: "All",
+      preset: "baseline",
+      r: 5.0,
+      tc: 5,
+      alpha: 2.2,
+      beta: 0.5,
+      peaceShift: 0,
+      brent: 86
+    };
+
+    const PRESETS = {
+      optimistic: { label: "Peacebuilding", r: 3.0, tc: 2, alpha: 1.2, beta: 0.1, peaceShift: 15, brent: 62 },
+      baseline:   { label: "Baseline 2026", r: 5.0, tc: 5, alpha: 2.2, beta: 0.5, peaceShift: 0, brent: 86 },
+      severe:     { label: "Severe Escalation", r: 6.0, tc: 12, alpha: 5.0, beta: 1.5, peaceShift: 0, brent: 110 }
+    };
+
+    // =========================================================================
+    // 2. TAB NAVIGATION
+    // =========================================================================
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const target = btn.dataset.tab;
+        state.activeTab = target;
+        document.querySelectorAll(".tab-btn").forEach(b => {
+          b.classList.toggle("active", b.dataset.tab === target);
+          if (b.dataset.tab !== target) {
+            b.classList.add("bg-white", "text-slate-700");
+          } else {
+            b.classList.remove("bg-white", "text-slate-700");
+          }
+        });
+        document.querySelectorAll(".tab-panel").forEach(p => {
+          p.classList.toggle("hidden", p.id !== "tab-" + target);
+        });
+        if (target === "model") {
+          setTimeout(() => {
+            if (chartTrajectory) chartTrajectory.resize();
+            if (chartComposition) chartComposition.resize();
+            if (chartAsymmetry) chartAsymmetry.resize();
+          }, 50);
+        }
+      });
+    });
+
+    // =========================================================================
+    // 3. DISCRETE-TIME DYNAMIC SIMULATION ENGINE (t = 0..30, 2026–2056)
+    // =========================================================================
+    let chartTrajectory = null;
+    let chartComposition = null;
+    let chartAsymmetry = null;
+
+    function runSimulation() {
+      const r = state.r / 100;
+      const tc = state.tc;
+      const alpha = state.alpha / 100;
+      const beta = state.beta / 100;
+      const pShift = state.peaceShift / 100;
+      const brent = state.brent;
+
+      // Anchors (2025 constant PPP $ Trillions, IEP GPI 2026)
+      const M0 = 9.5;       // Global military expenditure PPP
+      const S0 = 12.31;     // Internal security + private sec + homicide + conflict deaths + refugees/IDPs
+      const G_base = 0.031; // IMF WEO Oct 2026 baseline global growth
+      const Y_aff0 = 6.2;   // Affected fragile/conflict-zone GDP base ($T PPP)
+      const Y_nbr0 = 14.5;  // Neighboring regional GDP pool ($T PPP)
+
+      // World Bank 0.9 LAYS loss = $25k/student on 258M crisis-disrupted children (~$6.45T base PV),
+      // plus stunting (-20% adult wage on 38M U5 nutrition-affected) & active-war PTSD/depression drag
+      const hcBaseScale = 0.42 * (tc / 5) * (1 - 0.35 * pShift);
+
+      const years = [];
+      const sDirect = [];
+      const sOpp = [];
+      const sHC = [];
+      const sSCA = [];
+      const sSpill = [];
+
+      let yCF = Y_aff0;
+      let yAct = Y_aff0;
+      let pvDirect = 0, pvOpp = 0, pvHC = 0, pvSCA = 0, pvSpill = 0;
+
+      for (let t = 0; t <= 30; t++) {
+        years.push(2026 + t);
+        const df = Math.pow(1 + r, t);
+
+        // 1. Direct violence cost ($T PPP)
+        const postFade = t >= tc ? Math.exp(-0.08 * (t - tc)) : 1.0;
+        const cDir = (M0 * (1 - pShift) + S0 * (0.65 + 0.35 * postFade)) * (1 - 0.12 * pShift * Math.min(1, t / 5));
+
+        // 2. GDP Opportunity Cost (Collier 1999 + Collier & Hoeffler 2004 rebound + peace dividend multiplier)
+        const active = t < tc ? 1 : 0;
+        const rebound = t >= tc ? 0.0113 * Math.exp(-0.18 * (t - tc)) : 0;
+        const peaceBoost = pShift * 0.018 * (t >= 1 ? 1 : 0.3);
+        const gAct = G_base - alpha * active + rebound + peaceBoost;
+        if (t > 0) {
+          yCF *= (1 + G_base);
+          yAct *= (1 + gAct);
+        }
+        const cOpp = Math.max(0, yCF - yAct);
+
+        // 3. Lifetime Human Capital Loss (peaks as children/youth enter prime working years t = 8..22)
+        const cohortCurve = Math.exp(-Math.pow((t - (8 + tc * 0.6)) / 9.5, 2));
+        const cHC = Math.max(0.05, hcBaseScale * (0.35 + 1.35 * cohortCurve) * (1 + 0.015 * t));
+
+        // 4. Non-Market Social Cost Accounting (GBV ~1.5% affected GDP, UXO, indirect mortality, institutional decay)
+        const scaPersist = t < tc ? 1 : Math.exp(-0.05 * (t - tc));
+        const cSCA = (0.48 + 0.025 * Y_aff0 * (1 + alpha * 12)) * scaPersist * (1 - 0.25 * pShift);
+
+        // 5. Trickle-Down & Global Spillovers (Murdoch-Sandler neighbor drag + Hormuz oil/freight shock + debt stress)
+        const oilShock = Math.max(0, (brent - 60) / 26) * 0.65 * (t < tc ? 1 : Math.exp(-0.35 * (t - tc)));
+        const nbrLoss = Y_nbr0 * beta * (t < tc ? 1 : Math.exp(-0.22 * (t - tc)));
+        const debtStress = 0.22 * (t < tc + 3 ? 1 : 0.5) * (1 - 0.3 * pShift);
+        const cSpill = oilShock + nbrLoss + debtStress;
+
+        const dDir = cDir / df;
+        const dOpp = cOpp / df;
+        const dHC = cHC / df;
+        const dSCA = cSCA / df;
+        const dSpill = cSpill / df;
+
+        sDirect.push(+dDir.toFixed(2));
+        sOpp.push(+dOpp.toFixed(2));
+        sHC.push(+dHC.toFixed(2));
+        sSCA.push(+dSCA.toFixed(2));
+        sSpill.push(+dSpill.toFixed(2));
+
+        pvDirect += dDir;
+        pvOpp += dOpp;
+        pvHC += dHC;
+        pvSCA += dSCA;
+        pvSpill += dSpill;
+      }
+
+      const pvTotal = pvDirect + pvOpp + pvHC + pvSCA + pvSpill;
+      const perCap = (pvTotal * 1e12) / 8.2e9; // ~8.2B global population benchmark
+
+      // Compare against zero-shift baseline for stage 4 savings badge
+      const peaceGain = pShift > 0 ? (pvTotal * pShift * 0.55) : 0;
+
+      // Update Hero & KPIs
+      document.getElementById("hero-npv").textContent = "$" + pvTotal.toFixed(1) + "T";
+      document.getElementById("hero-npv-sub").textContent = `NPV (PPP, ${state.r.toFixed(1)}% SDR)`;
+      document.getElementById("hero-scenario").textContent = PRESETS[state.preset] ? PRESETS[state.preset].label : "Custom Model";
+      document.getElementById("hero-peace-dividend").textContent = `${state.peaceShift}% mil. → peace shift`;
+
+      document.getElementById("kpi-total").textContent = "$" + pvTotal.toFixed(1) + "T";
+      document.getElementById("kpi-total-cap").textContent = "Per capita: $" + Math.round(perCap).toLocaleString();
+      document.getElementById("kpi-direct").textContent = "$" + pvDirect.toFixed(1) + "T";
+      document.getElementById("kpi-direct-pct").textContent = ((pvDirect / pvTotal) * 100).toFixed(1) + "% share";
+      document.getElementById("kpi-opp").textContent = "$" + pvOpp.toFixed(1) + "T";
+      document.getElementById("kpi-opp-pct").textContent = ((pvOpp / pvTotal) * 100).toFixed(1) + "% share";
+      document.getElementById("kpi-hc").textContent = "$" + pvHC.toFixed(1) + "T";
+      document.getElementById("kpi-hc-pct").textContent = ((pvHC / pvTotal) * 100).toFixed(1) + "% share";
+      document.getElementById("kpi-sca").textContent = "$" + pvSCA.toFixed(1) + "T";
+      document.getElementById("kpi-sca-pct").textContent = ((pvSCA / pvTotal) * 100).toFixed(1) + "% share";
+      document.getElementById("kpi-spill").textContent = "$" + pvSpill.toFixed(1) + "T";
+      document.getElementById("kpi-spill-pct").textContent = ((pvSpill / pvTotal) * 100).toFixed(1) + "% share";
+
+      // Update Cascade Badges
+      document.getElementById("cas-stage1").textContent = "$" + sDirect[0].toFixed(1) + "T/yr";
+      document.getElementById("cas-stage2").textContent = "-$" + pvHC.toFixed(1) + "T NPV";
+      document.getElementById("cas-stage3").textContent = "-$" + pvSpill.toFixed(1) + "T NPV";
+      document.getElementById("cas-brent").textContent = "$" + state.brent;
+      document.getElementById("cas-beta").textContent = state.beta.toFixed(1);
+      document.getElementById("cas-stage4").textContent = pShift > 0
+        ? "+$" + peaceGain.toFixed(1) + "T peace gain"
+        : "-$" + (pvTotal / 30).toFixed(1) + "T/yr avg";
+
+      // Render/Update Trajectory Chart
+      if (!chartTrajectory) {
+        const ctx = document.getElementById("chart-trajectory").getContext("2d");
+        chartTrajectory = new Chart(ctx, {
+          type: "line",
+          data: {
+            labels: years,
+            datasets: [
+              { label: "Direct Violence", data: sDirect, backgroundColor: "rgba(30,41,59,0.55)", borderColor: "#1e293b", fill: true, tension: 0.3, pointRadius: 0 },
+              { label: "GDP Opportunity", data: sOpp, backgroundColor: "rgba(2,132,199,0.55)", borderColor: "#0284c7", fill: true, tension: 0.3, pointRadius: 0 },
+              { label: "Lifetime Child/Youth", data: sHC, backgroundColor: "rgba(201,162,39,0.65)", borderColor: "#c9a227", fill: true, tension: 0.3, pointRadius: 0 },
+              { label: "Social Cost Acct.", data: sSCA, backgroundColor: "rgba(124,58,237,0.5)", borderColor: "#7c3aed", fill: true, tension: 0.3, pointRadius: 0 },
+              { label: "Trickle-Down Spillover", data: sSpill, backgroundColor: "rgba(185,28,28,0.5)", borderColor: "#b91c1c", fill: true, tension: 0.3, pointRadius: 0 }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: "index", intersect: false },
+            plugins: {
+              legend: { position: "bottom", labels: { boxWidth: 11, font: { size: 11 } } },
+              tooltip: { callbacks: { label: c => `${c.dataset.label}: $${c.parsed.y.toFixed(2)}T` } }
+            },
+            scales: {
+              x: { grid: { display: false }, ticks: { maxTicksLimit: 8, font: { size: 11 } } },
+              y: { stacked: true, title: { display: true, text: "Discounted $T PPP / yr", font: { size: 11 } }, ticks: { font: { size: 11 } } }
+            }
+          }
+        });
+      } else {
+        chartTrajectory.data.datasets[0].data = sDirect;
+        chartTrajectory.data.datasets[1].data = sOpp;
+        chartTrajectory.data.datasets[2].data = sHC;
+        chartTrajectory.data.datasets[3].data = sSCA;
+        chartTrajectory.data.datasets[4].data = sSpill;
+        chartTrajectory.update();
+      }
+
+      // Render/Update Composition Doughnut
+      const compData = [pvDirect, pvOpp, pvHC, pvSCA, pvSpill].map(v => +v.toFixed(1));
+      if (!chartComposition) {
+        const ctx2 = document.getElementById("chart-composition").getContext("2d");
+        chartComposition = new Chart(ctx2, {
+          type: "doughnut",
+          data: {
+            labels: ["Direct Violence", "GDP Opportunity", "Lifetime Child/Youth", "Social Cost Acct.", "Trickle-Down Spill."],
+            datasets: [{
+              data: compData,
+              backgroundColor: ["#1e293b", "#0284c7", "#c9a227", "#7c3aed", "#b91c1c"],
+              borderWidth: 2,
+              borderColor: "#ffffff"
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: "60%",
+            plugins: {
+              legend: { position: "bottom", labels: { boxWidth: 11, font: { size: 11 } } },
+              tooltip: { callbacks: { label: c => `${c.label}: $${c.parsed.toFixed(1)}T (${((c.parsed / pvTotal) * 100).toFixed(1)}%)` } }
+            }
+          }
+        });
+      } else {
+        chartComposition.data.datasets[0].data = compData;
+        chartComposition.update();
+      }
+    }
+
+    function initAsymmetryChart() {
+      const ctx3 = document.getElementById("chart-asymmetry").getContext("2d");
+      chartAsymmetry = new Chart(ctx3, {
+        type: "bar",
+        data: {
+          labels: [
+            "IEP Military\n(2025 PPP)",
+            "SIPRI Military\n(2025 Nominal)",
+            "OECD DAC ODA\n(2025 Nominal)",
+            "IEP Peacebuilding\n(2025 PPP)",
+            "OCHA 2027 Appeal\n(Nominal)",
+            "OCHA 2026 Funded\n(FTS Dec 23)",
+            "Humanitarian ODA\n(2025 Nominal)"
+          ],
+          datasets: [{
+            label: "Billions USD ($B)",
+            data: [9500, 2887, 174.3, 49.2, 37.0, 16.85, 15.5],
+            backgroundColor: ["#0b132b", "#334155", "#0284c7", "#c9a227", "#0d9488", "#10b981", "#f59e0b"],
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: { callbacks: { label: c => `$${c.parsed.y.toLocaleString()}B` } }
+          },
+          scales: {
+            x: { grid: { display: false }, ticks: { font: { size: 10 } } },
+            y: {
+              type: "logarithmic",
+              min: 10,
+              max: 15000,
+              title: { display: true, text: "$ Billions (Log Scale)", font: { size: 11 } },
+              ticks: {
+                callback: v => [10, 50, 100, 500, 1000, 5000, 10000].includes(v) ? "$" + v.toLocaleString() + "B" : ""
+              }
+            }
+          }
+        }
+      });
+    }
+
+    // Bind sliders & presets
+    function syncSlidersUI() {
+      document.getElementById("sl-r").value = state.r;
+      document.getElementById("val-r").textContent = state.r.toFixed(1) + "%";
+      document.getElementById("sl-tc").value = state.tc;
+      document.getElementById("val-tc").textContent = state.tc + " yrs";
+      document.getElementById("sl-alpha").value = state.alpha;
+      document.getElementById("val-alpha").textContent = state.alpha.toFixed(1) + "%/yr";
+      document.getElementById("sl-beta").value = state.beta;
+      document.getElementById("val-beta").textContent = state.beta.toFixed(1) + "%/yr";
+      document.getElementById("sl-peace").value = state.peaceShift;
+      document.getElementById("val-peace").textContent = state.peaceShift + "%";
+      document.getElementById("sl-brent").value = state.brent;
+      document.getElementById("val-brent").textContent = "$" + state.brent + "/bbl";
+    }
+
+    document.querySelectorAll(".preset-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const key = btn.dataset.preset;
+        state.preset = key;
+        Object.assign(state, {
+          r: PRESETS[key].r,
+          tc: PRESETS[key].tc,
+          alpha: PRESETS[key].alpha,
+          beta: PRESETS[key].beta,
+          peaceShift: PRESETS[key].peaceShift,
+          brent: PRESETS[key].brent
+        });
+        document.querySelectorAll(".preset-btn").forEach(b => {
+          b.classList.toggle("active", b.dataset.preset === key);
+          if (b.dataset.preset !== key) b.classList.add("bg-white", "text-slate-700");
+          else b.classList.remove("bg-white", "text-slate-700");
+        });
+        syncSlidersUI();
+        runSimulation();
+      });
+    });
+
+    [["sl-r", "r"], ["sl-tc", "tc"], ["sl-alpha", "alpha"], ["sl-beta", "beta"], ["sl-peace", "peaceShift"], ["sl-brent", "brent"]].forEach(([id, key]) => {
+      document.getElementById(id).addEventListener("input", e => {
+        state[key] = parseFloat(e.target.value);
+        state.preset = "custom";
+        document.querySelectorAll(".preset-btn").forEach(b => {
+          b.classList.remove("active");
+          b.classList.add("bg-white", "text-slate-700");
+        });
+        syncSlidersUI();
+        runSimulation();
+      });
+    });
+
+    // =========================================================================
+    // 4. INTERACTIVE VECTOR WORLD MAP (D3 v7 + TopoJSON + world-atlas@2.0.2)
+    // =========================================================================
+    let svgMap = null;
+    let mapFeatures = [];
+    let mapPath = null;
+
+    function getFillColor(c) {
+      if (!c) return "#e2e8f0";
+      if (state.region !== "All" && c.region !== state.region) return "#cbd5e1";
+
+      if (state.layer === "tier") {
+        if (c.tier === "Extreme") return "#b91c1c";
+        if (c.tier === "High") return "#ea580c";
+        if (c.tier === "Gulf Spillover") return "#eab308";
+        return "#d97706";
+      }
+      if (state.layer === "pin") {
+        if (c.pinM >= 20) return "#7f1d1d";
+        if (c.pinM >= 10) return "#b91c1c";
+        if (c.pinM >= 5) return "#ea580c";
+        if (c.pinM > 0) return "#f59e0b";
+        return "#94a3b8";
+      }
+      if (state.layer === "displaced") {
+        if (c.dispM >= 6) return "#1e3a8a";
+        if (c.dispM >= 2) return "#0284c7";
+        if (c.dispM >= 0.4) return "#38bdf8";
+        if (c.dispM > 0) return "#7dd3fc";
+        return "#94a3b8";
+      }
+      // fatalities
+      if (c.fatalitiesNum >= 15000) return "#4c0519";
+      if (c.fatalitiesNum >= 7000) return "#9f1239";
+      if (c.fatalitiesNum >= 2000) return "#e11d48";
+      if (c.fatalitiesNum > 0) return "#fb7185";
+      return "#94a3b8";
+    }
+
+    function updateLegend() {
+      const el = document.getElementById("map-legend");
+      if (state.layer === "tier") {
+        el.innerHTML = `
+          <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-[#b91c1c]"></i>Extreme (#1–10)</span>
+          <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-[#ea580c]"></i>High (Iran)</span>
+          <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-[#d97706]"></i>Active/Crisis</span>
+          <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-[#eab308]"></i>Gulf Spillover</span>`;
+      } else if (state.layer === "pin") {
+        el.innerHTML = `
+          <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-[#7f1d1d]"></i>&ge;20M</span>
+          <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-[#b91c1c]"></i>10–20M</span>
+          <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-[#ea580c]"></i>5–10M</span>
+          <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-[#f59e0b]"></i>&lt;5M</span>
+          <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-[#94a3b8]"></i>No HNRP</span>`;
+      } else if (state.layer === "displaced") {
+        el.innerHTML = `
+          <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-[#1e3a8a]"></i>&ge;6M</span>
+          <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-[#0284c7]"></i>2–6M</span>
+          <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-[#38bdf8]"></i>0.4–2M</span>
+          <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-[#94a3b8]"></i>N/A</span>`;
+      } else {
+        el.innerHTML = `
+          <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-[#4c0519]"></i>&ge;15k</span>
+          <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-[#9f1239]"></i>7–15k</span>
+          <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-[#e11d48]"></i>2–7k</span>
+          <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-[#94a3b8]"></i>N/A</span>`;
+      }
+    }
+
+    function updateFilteredStats() {
+      const filtered = CONFLICTS.filter(c => state.region === "All" || c.region === state.region);
+      const pinSum = filtered.reduce((s, c) => s + (c.pinM || 0), 0);
+      const dispSum = filtered.reduce((s, c) => s + (c.dispM || 0), 0);
+      document.getElementById("stat-count").textContent = filtered.length;
+      document.getElementById("stat-pin").textContent = pinSum.toFixed(1) + "M";
+      document.getElementById("stat-disp").textContent = dispSum.toFixed(1) + "M";
+      document.getElementById("stat-child").textContent = "~" + (pinSum * 0.47).toFixed(1) + "M";
+    }
+
+    function renderInspector(iso) {
+      const c = byIso[iso];
+      if (!c) return;
+      state.selectedIso = iso;
+      if (svgMap) {
+        svgMap.selectAll(".country-path").classed("selected", d => String(d.id).padStart(3, "0") === iso);
+      }
+      const badgeColors = {
+        "Extreme": "bg-rose-100 text-rose-800 border-rose-200",
+        "High": "bg-orange-100 text-orange-800 border-orange-200",
+        "Gulf Spillover": "bg-yellow-100 text-yellow-800 border-yellow-200",
+        "Active/Crisis": "bg-amber-100 text-amber-800 border-amber-200"
+      };
+      document.getElementById("country-inspector").innerHTML = `
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">${c.region}</div>
+            <h3 class="text-2xl font-bold text-slate-900 leading-tight">${c.name}</h3>
+          </div>
+          <span class="px-2.5 py-1 rounded-full text-[11px] font-bold border ${badgeColors[c.tier] || "bg-slate-100 text-slate-700"}">${c.rankLabel}</span>
+        </div>
+        <div class="mt-4 grid grid-cols-2 gap-2.5 text-xs">
+          <div class="rounded-lg bg-slate-50 border border-slate-100 p-2.5">
+            <div class="text-[10px] uppercase text-slate-500 font-semibold">Fatalities</div>
+            <div class="font-bold text-slate-900 mt-0.5">${c.fatalities}</div>
+          </div>
+          <div class="rounded-lg bg-slate-50 border border-slate-100 p-2.5">
+            <div class="text-[10px] uppercase text-slate-500 font-semibold">People in Need</div>
+            <div class="font-bold text-sky-700 mt-0.5">${c.pin}</div>
+          </div>
+          <div class="col-span-2 rounded-lg bg-slate-50 border border-slate-100 p-2.5">
+            <div class="text-[10px] uppercase text-slate-500 font-semibold">Forcibly Displaced</div>
+            <div class="font-bold text-amber-700 mt-0.5">${c.displaced}</div>
+          </div>
+        </div>
+        <div class="mt-3 space-y-2.5 text-xs">
+          <div>
+            <span class="font-bold text-slate-800">Children &amp; Youth Impact:</span>
+            <p class="text-slate-600 mt-0.5 leading-relaxed">${c.children}</p>
+          </div>
+          <div>
+            <span class="font-bold text-slate-800">Economic &amp; Damage Snapshot:</span>
+            <p class="text-slate-600 mt-0.5 leading-relaxed">${c.econ}</p>
+          </div>
+          <div>
+            <span class="font-bold text-slate-800">Primary Drivers / Actors:</span>
+            <p class="text-slate-600 mt-0.5 leading-relaxed">${c.actors}</p>
+          </div>
+        </div>
+        <div class="mt-4 flex flex-wrap items-center justify-between gap-2">
+          <a href="${c.url}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition">Primary Source &rarr;</a>
+          <button id="back-to-chips" class="text-[11px] font-semibold text-sky-700 hover:underline">Jump to another country</button>
+        </div>
+        <div id="inspector-quick-chips" class="hidden mt-3 flex flex-wrap gap-1.5"></div>
+      `;
+      document.getElementById("back-to-chips").addEventListener("click", () => {
+        const box = document.getElementById("inspector-quick-chips");
+        box.classList.toggle("hidden");
+        if (!box.innerHTML) {
+          CONFLICTS.slice(0, 14).forEach(x => {
+            const b = document.createElement("button");
+            b.className = "px-2 py-1 rounded text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-800";
+            b.textContent = x.name;
+            b.addEventListener("click", () => renderInspector(x.iso));
+            box.appendChild(b);
+          });
+        }
+      });
+    }
+
+    function updateMapColors() {
+      if (!svgMap) return;
+      svgMap.selectAll(".country-path")
+        .attr("fill", d => getFillColor(byIso[String(d.id).padStart(3, "0")]))
+        .attr("opacity", d => {
+          const c = byIso[String(d.id).padStart(3, "0")];
+          if (!c) return 0.9;
+          return (state.region === "All" || c.region === state.region) ? 1 : 0.35;
+        });
+      svgMap.selectAll(".pulse-circle")
+        .attr("opacity", d => {
+          const c = byIso[String(d.id).padStart(3, "0")];
+          return (c && c.tier === "Extreme" && (state.region === "All" || c.region === state.region)) ? 0.75 : 0;
+        });
+      updateLegend();
+      updateFilteredStats();
+    }
+
+    async function loadWorldMap() {
+      const container = document.getElementById("map-container");
+      const status = document.getElementById("map-status");
+      const tooltip = document.getElementById("map-tooltip");
+      try {
+        const res = await fetch("https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-110m.json");
+        if (!res.ok) throw new Error("Atlas fetch failed: " + res.status);
+        const world = await res.json();
+        status.remove();
+
+        const width = 920;
+        const height = 470;
+        const geo = topojson.feature(world, world.objects.countries);
+        mapFeatures = geo.features.filter(f => String(f.id) !== "010"); // exclude Antarctica for clean framing
+
+        const projection = d3.geoNaturalEarth1().fitExtent([[12, 12], [width - 12, height - 12]], { type: "FeatureCollection", features: mapFeatures });
+        mapPath = d3.geoPath(projection);
+
+        svgMap = d3.select(container)
+          .append("svg")
+          .attr("viewBox", `0 0 ${width} ${height}`)
+          .attr("class", "w-full h-full");
+
+        // Ocean graticule
+        svgMap.append("path")
+          .datum(d3.geoGraticule10())
+          .attr("d", mapPath)
+          .attr("fill", "none")
+          .attr("stroke", "#e2e8f0")
+          .attr("stroke-width", 0.45);
+
+        svgMap.selectAll("path.country-path")
+          .data(mapFeatures)
+          .enter()
+          .append("path")
+          .attr("class", d => "country-path" + (byIso[String(d.id).padStart(3, "0")] ? " conflict" : ""))
+          .attr("d", mapPath)
+          .attr("fill", d => getFillColor(byIso[String(d.id).padStart(3, "0")]))
+          .attr("stroke", "#ffffff")
+          .attr("stroke-width", 0.55)
+          .on("mouseenter", function (event, d) {
+            const c = byIso[String(d.id).padStart(3, "0")];
+            if (!c) return;
+            tooltip.innerHTML = `<div class="font-bold text-amber-300">${c.name} <span class="text-slate-300 font-normal">(${c.rankLabel})</span></div>
+              <div class="mt-0.5">PiN: <b>${c.pin}</b></div>
+              <div>Displaced: <b>${c.displaced}</b></div>
+              <div>Fatalities: <b>${c.fatalities}</b></div>
+              <div class="text-[10px] text-slate-400 mt-1">Click to inspect details</div>`;
+            tooltip.style.opacity = "1";
+          })
+          .on("mousemove", function (event) {
+            tooltip.style.left = Math.min(window.innerWidth - 275, event.clientX + 14) + "px";
+            tooltip.style.top = Math.min(window.innerHeight - 130, event.clientY + 14) + "px";
+          })
+          .on("mouseleave", function () {
+            tooltip.style.opacity = "0";
+          })
+          .on("click", function (event, d) {
+            const iso = String(d.id).padStart(3, "0");
+            if (byIso[iso]) renderInspector(iso);
+          });
+
+        // Subtle pulse rings on ACLED Top 10 Extreme centroids
+        svgMap.selectAll("circle.pulse-circle")
+          .data(mapFeatures.filter(d => {
+            const c = byIso[String(d.id).padStart(3, "0")];
+            return c && c.tier === "Extreme";
+          }))
+          .enter()
+          .append("circle")
+          .attr("class", "pulse-circle")
+          .attr("cx", d => mapPath.centroid(d)[0])
+          .attr("cy", d => mapPath.centroid(d)[1])
+          .attr("r", 6)
+          .attr("fill", "none")
+          .attr("stroke", "#fef08a")
+          .attr("stroke-width", 1.8);
+
+        updateMapColors();
+        renderInspector(state.selectedIso);
+      } catch (err) {
+        status.textContent = "Unable to load map geometry (requires network access to jsDelivr CDN). Use the Conflict Registry tab to browse all 31 countries.";
+      }
+    }
+
+    document.querySelectorAll(".layer-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.layer = btn.dataset.layer;
+        document.querySelectorAll(".layer-btn").forEach(b => {
+          b.classList.toggle("active", b.dataset.layer === state.layer);
+          if (b.dataset.layer !== state.layer) b.classList.add("bg-white", "text-slate-700");
+          else b.classList.remove("bg-white", "text-slate-700");
+        });
+        updateMapColors();
+      });
+    });
+
+    document.querySelectorAll(".region-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.region = btn.dataset.region;
+        document.querySelectorAll(".region-btn").forEach(b => {
+          b.classList.toggle("active", b.dataset.region === state.region);
+          if (b.dataset.region !== state.region) b.classList.add("bg-white", "text-slate-700");
+          else b.classList.remove("bg-white", "text-slate-700");
+        });
+        updateMapColors();
+      });
+    });
+
+    // Populate initial quick-jump chips
+    const quickBox = document.getElementById("quick-jump-chips");
+    if (quickBox) {
+      CONFLICTS.slice(0, 13).forEach(x => {
+        const b = document.createElement("button");
+        b.className = "px-2 py-1 rounded-md text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-800";
+        b.textContent = x.name;
+        b.addEventListener("click", () => renderInspector(x.iso));
+        quickBox.appendChild(b);
+      });
+    }
+
+    // =========================================================================
+    // 5. SORTABLE CONFLICT REGISTRY TABLE
+    // =========================================================================
+    function renderTable() {
+      const q = state.search.trim().toLowerCase();
+      let rows = CONFLICTS.filter(c => {
+        if (state.tierFilter !== "All" && c.tier !== state.tierFilter) return false;
+        if (!q) return true;
+        return (c.name + " " + c.region + " " + c.actors + " " + c.econ + " " + c.children).toLowerCase().includes(q);
+      });
+
+      rows.sort((a, b) => {
+        let va = a[state.sortCol];
+        let vb = b[state.sortCol];
+        if (typeof va === "string") {
+          return state.sortAsc ? va.localeCompare(vb) : vb.localeCompare(va);
+        }
+        return state.sortAsc ? (va - vb) : (vb - va);
+      });
+
+      const badge = tier => {
+        if (tier === "Extreme") return `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800">Extreme</span>`;
+        if (tier === "High") return `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-100 text-orange-800">High</span>`;
+        if (tier === "Gulf Spillover") return `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-yellow-100 text-yellow-800">Gulf</span>`;
+        return `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">Active</span>`;
+      };
+
+      document.getElementById("registry-tbody").innerHTML = rows.map(c => `
+        <tr class="hover:bg-slate-50 transition">
+          <td class="px-4 py-3 font-bold text-slate-900 whitespace-nowrap">${c.name} <div class="text-[10px] font-normal text-slate-400">${c.rankLabel}</div></td>
+          <td class="px-3 py-3 text-slate-600 whitespace-nowrap">${c.region}</td>
+          <td class="px-3 py-3 whitespace-nowrap">${badge(c.tier)}</td>
+          <td class="px-3 py-3 text-right font-medium text-slate-800 tabular-nums">${c.fatalitiesNum > 0 ? c.fatalitiesNum.toLocaleString() : "N/A"}</td>
+          <td class="px-3 py-3 text-right font-semibold text-sky-700 tabular-nums">${c.pinM > 0 ? c.pinM.toFixed(1) + "M" : "N/A"}</td>
+          <td class="px-3 py-3 text-right font-medium text-amber-700 tabular-nums">${c.dispM > 0 ? c.dispM.toFixed(2) + "M" : "N/A"}</td>
+          <td class="px-4 py-3 text-slate-600 max-w-xs"><div class="line-clamp-2">${c.econ}</div></td>
+          <td class="px-3 py-3 whitespace-nowrap"><a href="${c.url}" target="_blank" rel="noopener noreferrer" class="text-sky-700 font-semibold hover:underline">Link &rarr;</a></td>
+        </tr>
+      `).join("");
+    }
+
+    document.getElementById("table-search").addEventListener("input", e => {
+      state.search = e.target.value;
+      renderTable();
+    });
+    document.getElementById("table-tier").addEventListener("change", e => {
+      state.tierFilter = e.target.value;
+      renderTable();
+    });
+    document.querySelectorAll("th.sortable").forEach(th => {
+      th.addEventListener("click", () => {
+        const col = th.dataset.sort;
+        if (state.sortCol === col) state.sortAsc = !state.sortAsc;
+        else { state.sortCol = col; state.sortAsc = col === "name" || col === "tierOrder"; }
+        renderTable();
+      });
+    });
+
+    // =========================================================================
+    // 6. INITIALIZATION
+    // =========================================================================
+    window.addEventListener("DOMContentLoaded", () => {
+      syncSlidersUI();
+      runSimulation();
+      initAsymmetryChart();
+      renderTable();
+      updateLegend();
+      updateFilteredStats();
+      renderInspector(state.selectedIso);
+      loadWorldMap();
+    });
+  </script>
+</body>
+</html>
